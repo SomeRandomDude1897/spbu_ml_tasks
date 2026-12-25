@@ -1,0 +1,25 @@
+name,prompt,text,gold,pred,response,input_tokens,output_tokens
+Busy,Sentiment? + or - only.,Наконец-то всё работает.,+,+,+,30,1
+Busy,Sentiment? + or - only.,Зря заплатил за подписку.,-,-,-,30,1
+Busy,Sentiment? + or - only.,Спасибо за очередной сбой.,-,-,-,31,1
+Busy,Sentiment? + or - only.,"Не ожидал, что так понравится.",+,+,+,30,1
+Busy,Sentiment? + or - only.,"Дороговато, но куплю снова.",+,+,+,34,1
+Busy,Sentiment? + or - only.,"Выглядит красиво, а пользоваться невозможно.",-,-,-,33,1
+Busy,Sentiment? + or - only.,Второй раз не закажу.,-,-,-,30,1
+Busy,Sentiment? + or - only.,Ни одного нарекания.,+,-,-,28,1
+Busy,Sentiment? + or - only.,Опять приходится перезапускать.,-,-,-,34,1
+Busy,Sentiment? + or - only.,"Сомневался, а теперь рекомендую.",+,+,+,34,1
+Busy,Sentiment? + or - only.,Хуже обновления не было.,-,-,-,30,1
+Busy,Sentiment? + or - only.,Сэкономили мне целый день.,+,+,+,29,1
+Deferred,Sentiment? + or - only.,Наконец-то всё работает.,+,+,+,30,1
+Deferred,Sentiment? + or - only.,Зря заплатил за подписку.,-,-,-,30,1
+Deferred,Sentiment? + or - only.,Спасибо за очередной сбой.,-,-,-,31,1
+Deferred,Sentiment? + or - only.,"Не ожидал, что так понравится.",+,+,+,30,1
+Deferred,Sentiment? + or - only.,"Дороговато, но куплю снова.",+,+,+,34,1
+Deferred,Sentiment? + or - only.,"Выглядит красиво, а пользоваться невозможно.",-,-,-,33,1
+Deferred,Sentiment? + or - only.,Второй раз не закажу.,-,-,-,30,1
+Deferred,Sentiment? + or - only.,Ни одного нарекания.,+,-,-,28,1
+Deferred,Sentiment? + or - only.,Опять приходится перезапускать.,-,-,-,34,1
+Deferred,Sentiment? + or - only.,"Сомневался, а теперь рекомендую.",+,+,+,34,1
+Deferred,Sentiment? + or - only.,Хуже обновления не было.,-,-,-,30,1
+Deferred,Sentiment? + or - only.,Сэкономили мне целый день.,+,+,+,29,1

@@ -1,0 +1,27 @@
+{
+  "seconds": 16.06278568899984,
+  "task_calls": 256,
+  "candidates": [
+    {
+      "prompt": "Rate the review. Answer + or -."
+    },
+    {
+      "prompt": "Interpret the overall sentiment of a Russian customer review based on the provided feedback. Determine the sign: + for positive or - for negative sentiment."
+    }
+  ],
+  "val_accuracy": [
+    0.75,
+    0.75
+  ],
+  "best": 0,
+  "tokens": {
+    "reflection": {
+      "input_tokens": 8315,
+      "output_tokens": 1021
+    },
+    "task": {
+      "input_tokens": 12752,
+      "output_tokens": 256
+    }
+  }
+}

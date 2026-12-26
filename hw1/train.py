@@ -18,6 +18,7 @@ out = Path(__file__).resolve().parent
 cache = out.parent / ".data"
 plt.rcParams.update({"svg.fonttype": "none", "svg.hashsalt": "hw1"})
 seeds = (42, 43, 44)
+threshold = 0.95
 architectures = ("CNN", "ResNet")
 base_stages = [(0, 4, 8)]
 tuning_stages = [(1, 1, 2), (1, 2, 3), (2, 3, 4), (3, 4, 7)]
@@ -32,7 +33,7 @@ def images(dataset: FashionMNIST) -> torch.Tensor:
     return dataset.data.to(device).float().unsqueeze(1) / 255
 
 
-def load_data() -> tuple[Batch, Batch, torch.Tensor, Batch]:
+def load_data() -> tuple[Batch, Batch, Batch, Batch]:
     raw = cache / "FashionMNIST/raw"
     raw.mkdir(parents=True, exist_ok=True)
     for name, checksum in FashionMNIST.resources:
@@ -56,7 +57,7 @@ def load_data() -> tuple[Batch, Batch, torch.Tensor, Batch]:
     return (
         (x[labeled], train.targets[labeled].to(device)),
         (x[valid], train.targets[valid].to(device)),
-        x[hidden],
+        (x[hidden], hidden),
         (images(test), test.targets),
     )
 
@@ -243,8 +244,81 @@ def plot_results(epochs: pd.DataFrame, outputs: pd.DataFrame) -> None:
     fig.savefig(out / "confusion.svg", metadata={"Date": None})
 
 
+def plot_pseudo_labels(sweep: pd.DataFrame) -> None:
+    fig, (coverage, accuracy) = plt.subplots(1, 2, figsize=(10, 4))
+    for arch, group in sweep.groupby("model"):
+        counts = group.groupby("threshold")[
+            ["accepted", "correct", "total"]
+        ].sum()
+        ticks = [f"{value:.0%}" for value in counts.index]
+        coverage.plot(
+            ticks, 100 * counts.accepted / counts.total, "o-", label=arch
+        )
+        accuracy.plot(
+            ticks, 100 * counts.correct / counts.accepted, "o-", label=arch
+        )
+    coverage.set_title("Охват скрытой выборки, %")
+    accuracy.set_title("Верные среди отобранных меток, %")
+    for ax in (coverage, accuracy):
+        ax.axvline(f"{threshold:.0%}", color="grey", ls="--")
+        ax.set_xlabel("Порог уверенности")
+        ax.grid(axis="y", alpha=0.25)
+        ax.legend()
+    fig.tight_layout()
+    fig.savefig(out / "pseudo.svg", metadata={"Date": None})
+
+
+def audit_pseudo_labels(
+    hidden: torch.Tensor,
+    outputs: dict[tuple[str, int], Batch],
+) -> None:
+    # Reveal targets only after model selection and all training runs.
+    gold = FashionMNIST(cache, train=True).targets[hidden].numpy()
+    rows: list[Row] = []
+    counts: list[Row] = []
+    for (arch, seed), (confidence, labels) in outputs.items():
+        pred = labels.numpy()
+        for cutoff in (0.0, 0.5, 0.7, 0.8, 0.9, threshold, 0.97, 0.99):
+            keep = (confidence >= cutoff).numpy()
+            rows.append(
+                {
+                    "model": arch,
+                    "seed": seed,
+                    "threshold": cutoff,
+                    "total": len(gold),
+                    "accepted": int(keep.sum()),
+                    "correct": int((gold[keep] == pred[keep]).sum()),
+                    "mean_confidence": confidence[keep].double().mean().item(),
+                }
+            )
+
+        keep = (confidence >= threshold).numpy()
+        full = confusion_matrix(gold, pred, labels=range(10))
+        selected = confusion_matrix(gold[keep], pred[keep], labels=range(10))
+        for i, j in np.ndindex(full.shape):
+            counts.append(
+                {
+                    "model": arch,
+                    "seed": seed,
+                    "gold": i,
+                    "pred": j,
+                    "total": full[i, j],
+                    "accepted": selected[i, j],
+                }
+            )
+
+    sweep = pd.DataFrame(rows)
+    sweep["coverage"] = sweep.accepted / sweep.total
+    sweep["accuracy"] = sweep.correct / sweep.accepted
+    sweep.to_csv(out / "pseudo_thresholds.csv", index=False)
+    classes = pd.DataFrame(counts)
+    classes.to_csv(out / "pseudo_confusion.csv", index=False)
+    plot_pseudo_labels(sweep)
+
+
 def main() -> None:
-    labeled, valid, xu, (xt, targets) = load_data()
+    labeled, valid, (xu, hidden), (xt, targets) = load_data()
+    pseudo: dict[tuple[str, int], Batch] = {}
     history: list[Row] = []
     results: list[Row] = []
     predictions = {"gold": targets.numpy()}
@@ -256,7 +330,8 @@ def main() -> None:
                 base, labeled, valid, base_stages, history, arch, "base", seed
             )
             confidence, labels = predict(base, xu).max(1)
-            mask = confidence >= 0.95
+            mask = confidence >= threshold
+            pseudo[arch, seed] = confidence.cpu(), labels.cpu()
             assert mask.any()
             # Match the pseudo batch size by resampling gold labels.
             models = [("base", base, base_score)]
@@ -303,6 +378,7 @@ def main() -> None:
     outputs = pd.DataFrame(predictions)
     outputs.to_csv(out / "predictions.csv", index=False)
     plot_results(epochs, outputs)
+    audit_pseudo_labels(hidden, pseudo)
     print(scores.groupby(["model", "run"]).test_acc.agg(["mean", "std"]))
 
 

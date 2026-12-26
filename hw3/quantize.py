@@ -7,9 +7,10 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.axes import Axes
 from sklearn.cluster import KMeans
 from sklearn.datasets import fetch_20newsgroups
-from sklearn.decomposition import TruncatedSVD
+from sklearn.decomposition import PCA, TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import adjusted_rand_score, pairwise_distances_argmin
 from sklearn.preprocessing import normalize
@@ -199,10 +200,63 @@ def hierarchical(
     return result
 
 
+def plot_projection(
+    ax: Axes,
+    name: str,
+    train: np.ndarray,
+    test: np.ndarray,
+    labels: np.ndarray | None,
+) -> None:
+    # Each dataset has its own basis. Only held-out points are displayed.
+    pca = PCA(n_components=2, svd_solver="full").fit(train)
+    points = pca.transform(test)
+    assert points.shape == (m, 2) and np.isfinite(points).all()
+    variance = pca.explained_variance_ratio_
+    titles = {
+        "Gaussian": "Случайные векторы",
+        "20 News": "Текстовые эмбеддинги",
+        "Centers": "Синтетические кластеры",
+    }
+    ax.set_title(f"{titles[name]}\nPC1 + PC2 · {variance.sum():.1%}", pad=10)
+    ax.set_xlabel(f"PC1 · {variance[0]:.1%}")
+    ax.set_ylabel(f"PC2 · {variance[1]:.1%}")
+    ax.set_aspect("equal", adjustable="datalim")
+    ax.set_box_aspect(1)
+    ax.grid(alpha=0.16)
+    ax.set_axisbelow(True)
+    if labels is None:
+        ax.scatter(*points.T, s=9, alpha=0.48, c="#27799b", linewidths=0)
+        return
+    groups = np.unique(labels)
+    palette = plt.get_cmap("tab20" if name == "Centers" else "tab10")
+    for group in groups:
+        ax.scatter(
+            *points[labels == group].T,
+            s=10,
+            alpha=0.65,
+            color=palette(int(group)),
+            linewidths=0,
+        )
+    if name == "20 News":
+        # fetch_20newsgroups numbers the selected categories alphabetically.
+        ax.legend(
+            ["Графика", "Хоккей", "Космос", "Христианство"],
+            loc="upper center",
+            bbox_to_anchor=(0.5, -0.18),
+            ncols=2,
+            frameon=False,
+            markerscale=2,
+        )
+
+
 def main() -> None:
     rows, errors = [], {}
+    projections, panels = plt.subplots(1, 3, figsize=(13, 5.5))
     with threadpool_limits(limits=1):
-        for name, train, test, labels in datasets():
+        for ax, (name, train, test, labels) in zip(
+            panels, datasets(), strict=True
+        ):
+            plot_projection(ax, name, train, test, labels)
             if labels is not None:
                 clusters = KMeans(
                     len(np.unique(labels)), n_init=10, random_state=42
@@ -232,6 +286,8 @@ def main() -> None:
                         "used_codes": codes,
                     }
                 )
+    projections.tight_layout()
+    projections.savefig(out / "pca.svg", metadata={"Date": None})
     pd.DataFrame(errors).to_csv(out / "per_vector_mse.csv", index=False)
     df = pd.DataFrame(rows)
     print(df)

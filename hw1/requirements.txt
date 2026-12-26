@@ -1,0 +1,4 @@
+-r ../requirements.txt
+matplotlib==3.11.2
+torch==2.11.0
+torchvision==0.26.0
